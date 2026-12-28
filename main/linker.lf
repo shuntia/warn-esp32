@@ -1,0 +1,4 @@
+[mapping:warn_proto]
+archive: libwarn_proto.a
+entries:
+    * (noflash_data)
