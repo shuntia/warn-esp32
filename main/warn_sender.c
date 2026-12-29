@@ -26,6 +26,7 @@
 #include "warn_proto.h"
 
 #define CHANNEL 1
+#define DEMO
 
 static const uint8_t BROADCAST_MAC[6] = { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF };
 
@@ -123,7 +124,7 @@ static MessageBufferHandle_t rx_mb;
  * are attributable to the awaited event by construction — no reliance on any
  * callback ordering the driver never promised, and no need to recover the id
  * from tx_info (which on this target doesn't even carry our payload). */
-#define RTT_TIMEOUT_MS 100
+#define RTT_TIMEOUT_MS 1000
 static SemaphoreHandle_t rtt_done;
 static _Atomic uint32_t  tx_event_id;
 static _Atomic bool      tx_armed;
@@ -149,6 +150,10 @@ static void rx_worker(void *arg)
         if (warn_alert_decode_verify(data, len, PUBKEY, &w, &tlv, &tlv_len) != WarnStatus_Ok) {
             continue;
         }
+#ifdef DEMO
+        ESP_LOGI(TAG, "Progress: %u/1000 DONE", w.event_id+1);
+#endif
+
         timings[w.event_id].t8 = recv_time;
         timings[w.event_id].valid = true;
         // Wake the sender only for the event it is currently awaiting, so a
@@ -230,13 +235,8 @@ static void real_sender_task(void *arg)
             0x01,
             0x01,
             0x01,
-            0x01,
             time(NULL)+3,
             time(NULL)+10,
-            time(NULL),
-            0x12345678, //epicenter_lat
-            0x12345678, //epicenter_lon
-            0x0001, //radius_10m
             0x1234, //key_id
         };
 
@@ -298,14 +298,9 @@ static void sender_task_warmup(void *arg)
         0x01,
         0x01,
         0x01,
-        0x01,
         time(NULL)+3,
         time(NULL)+10,
-        time(NULL),
-        0x12345678, //epicenter_lat
-        0x12345678, //epicenter_lon
-        0x0001, //radius_10m
-        0x1234, //key_id
+        0x1234
     };
 
     // Build the TLV payload (heap-backed builder, feature `libc-alloc`):
@@ -379,6 +374,10 @@ void app_main(void)
 
     ESP_LOGI(TAG, "Starting warmup phase...");
 
+#ifdef DEMO
+    ESP_LOGW(TAG, "WARNING: SKIPPING WARMUP PHASE FOR DEMO PURPOSES ONLY");
+#endif
+#ifndef DEMO
     // warm up the sender task and its stack.
     for (uint32_t i = UINT32_MAX-50; i != 0; ++i) {
         xTaskCreate(sender_task_warmup, "sender", 16384, (void*)(uintptr_t)i, 5, NULL);
@@ -388,7 +387,7 @@ void app_main(void)
     while(!atomic_load(&warmup_done)){
         vTaskDelay(100 / portTICK_PERIOD_MS);
     }
-
+#endif
     ESP_LOGI(TAG, "Warmup complete. Starting real test...");
 
     vTaskDelay(1000 / portTICK_PERIOD_MS);
@@ -413,8 +412,10 @@ void app_main(void)
         vTaskDelay(100 / portTICK_PERIOD_MS);
     }
 
+    uint32_t valid = 0;
     for (int i = 0; i < 1000; i++) {
         if (timings[i].valid) {
+            valid++;
             ESP_LOGI(TAG, "event_id=%u, t0=%llu, t1=%llu, t1b=%llu, t2=%llu, t8=%llu",
                 i, timings[i].t0, timings[i].t1, timings[i].t1b, timings[i].t2, timings[i].t8);
         } else {
@@ -423,4 +424,6 @@ void app_main(void)
         if ((i & 31) == 0) vTaskDelay(1);   // let IDLE0 run -> no task-wdt tear mid-print
     }
 
+    ESP_LOGI(TAG, "%u/1000 valid", valid);
+    ESP_LOGI(TAG,"All done!");
 }

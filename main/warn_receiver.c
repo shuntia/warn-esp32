@@ -28,6 +28,7 @@
 #include "warn_proto.h"
 
 #define CHANNEL 1
+#define DEMO
 
 static const uint8_t BROADCAST_MAC[6] = { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF };
 
@@ -41,7 +42,7 @@ static const uint8_t PRIVKEY[WARN_KEY_LEN] = {0x88, 0x0e, 0x1e, 0x51, 0xea, 0xf0
 // Filled in app_main via warn_verifying_key_from_seed(PRIVKEY, PUBKEY).
 static uint8_t PUBKEY[WARN_KEY_LEN];
 
-static const char *TAG = "warn_sender";
+static const char *TAG = "warn_receiver";
 
 // NOTE: KEEP
 /* WiFi should start before using ESPNOW.
@@ -181,6 +182,7 @@ static void decode_warmup(void *arg)
     size_t tlv_len = 0;
     warn_alert_decode_verify(pkt->data, pkt->len, PUBKEY, &w, &tlv, &tlv_len);
     // swallow the result. If the last packet fails... yolo!!!
+    ESP_LOGI(TAG, "Received packet with event ID MAX%i", w.event_id);
     if (w.event_id == UINT32_MAX) {
             atomic_store(&warmup_done, true);
     }
@@ -241,7 +243,6 @@ void app_main(void)
 
     /* ── Start ESP-NOW and subscribe to incoming packets. ── */
     ESP_ERROR_CHECK(esp_now_init());
-    ESP_ERROR_CHECK(esp_now_register_recv_cb(on_recv_warmup)); // hand the SDK our fn pointer
 
     esp_now_peer_info_t peer = {
         .peer_addr = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF}, // broadcast
@@ -254,10 +255,17 @@ void app_main(void)
 
     ESP_LOGI(TAG, "Starting warmup phase...");
 
+#ifdef DEMO
+    ESP_LOGW(TAG, "WARNING: SKIPPING WARMUP PHASE FOR DEMO PURPOSES ONLY");
+#endif
+#ifndef DEMO
+    ESP_ERROR_CHECK(esp_now_register_recv_cb(on_recv_warmup)); // hand the SDK our fn pointer
+    
     // warm up the pong task and its stack.
     while (!atomic_load(&warmup_done)) {
         vTaskDelay(100 / portTICK_PERIOD_MS);
     }
+#endif
 
     ESP_LOGI(TAG, "Warmup complete. Starting real test...");
 
@@ -289,4 +297,5 @@ void app_main(void)
         if ((i & 31) == 0) vTaskDelay(1);   // let IDLE0 run -> no task-wdt tear mid-print
     }
 
+    ESP_LOGI(TAG, "All done!");
 }

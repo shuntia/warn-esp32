@@ -1,4 +1,4 @@
-idf_component_register(SRCS "warn_bench.c"
+idf_component_register(SRCS "warn_receiver.c"
                     PRIV_REQUIRES nvs_flash esp_event esp_netif esp_wifi esp_timer
                     INCLUDE_DIRS "." "${CMAKE_CURRENT_LIST_DIR}/../../../warn/warn_proto/include"
                     LDFRAGMENTS "linker.lf")
