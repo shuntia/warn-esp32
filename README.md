@@ -6,7 +6,7 @@ This repository contains the code and data I used to test [WARN](https://github.
 
 WARN is a compact binary format for emergency alerts. More information about the format itself and the CAP conversion benchmarks can be found in the main repository.
 
-`warn_bench.c` is the program used to benchmark the encoding and decoding of a single WARN packet 1000 times, using a pseudo-random generator.
+`warn_bench.c` is the program used to benchmark the encoding and decoding of 1000 trials looping 128 pseudo-randomly generated packets.
 `warn_sender.c` and `warn_receiver.c` are the programs for senders and receivers for the RTT test, respectively. They use ESP-NOW for the communication process.
 
 # Building
